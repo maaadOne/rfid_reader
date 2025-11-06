@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:rfi_reader/rfi_reader/rfi_reader_screen.dart';
 
+import 'rfi_reader/uhf_reader_app.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -31,7 +33,7 @@ class MyApp extends StatelessWidget {
         // tested with just a hot reload.
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const RfiReaderScreen(),
+      home: const UHFReaderApp(),
     );
   }
 }

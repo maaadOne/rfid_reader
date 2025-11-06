@@ -1,5 +1,6 @@
 package com.example.rfi_reader
 
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,22 +19,41 @@ class MainActivity : FlutterActivity() {
         
         rfidHandler = RfidSdkHandler(this)
 
-        // Настройка MethodChannel (для команд)
+        // Method Channel for commands
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler {
             call, result ->
             
             when (call.method) {
                 "connectReader" -> {
-                    val success = rfidHandler.connect() 
-                    result.success(success)
+                    try {
+                        val success = rfidHandler.connect()
+                        result.success(success)
+                    } catch (e: Exception) {
+                        result.error("CONNECT_ERROR", e.message, e.stackTraceToString())
+                    }
                 }
                 "startScan" -> {
-                    rfidHandler.startInventory() 
-                    result.success(null)
+                    try {
+                        rfidHandler.startInventory()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("START_ERROR", e.message, e.stackTraceToString())
+                    }
                 }
                 "stopScan" -> {
-                    rfidHandler.stopInventory()
-                    result.success(null)
+                    try {
+                        rfidHandler.stopInventory()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("STOP_ERROR", e.message, e.stackTraceToString())
+                    }
+                }
+                "getDeviceInfo" -> {
+                    val info = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+                    result.success(info)
+                }
+                "isConnected" -> {
+                    result.success(rfidHandler.isConnected())
                 }
                 else -> {
                     result.notImplemented()
@@ -41,14 +61,16 @@ class MainActivity : FlutterActivity() {
             }
         }
         
-        // Настройка EventChannel (для потока меток)
+        // Event Channel for tag stream
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL).setStreamHandler(
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                    eventSink = events 
-                    // Регистрируем наш EventSink для отправки данных
+                    eventSink = events
+                    // Register EventSink to send data
                     rfidHandler.setTagListener { epc ->
-                        eventSink?.success(epc)
+                        runOnUiThread {
+                            eventSink?.success(epc)
+                        }
                     }
                 }
 
@@ -58,5 +80,14 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+    
+    override fun onDestroy() {
+        try {
+            rfidHandler.disconnect()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        super.onDestroy()
     }
 }
