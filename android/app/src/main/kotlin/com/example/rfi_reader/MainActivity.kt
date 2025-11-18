@@ -55,6 +55,31 @@ class MainActivity : FlutterActivity() {
                 "isConnected" -> {
                     result.success(rfidHandler.isConnected())
                 }
+                "setPower" -> {
+                    try {
+                        val power = call.argument<Int>("power") ?: 26
+                        // Извлекаем опциональный флаг сохранения. По умолчанию: true (сохранять).
+                        val saveConfig = call.argument<Boolean>("save") ?: true 
+                        
+                        val success = rfidHandler.setRfPower(power, saveConfig)
+                        result.success(success)
+                    } catch (e: Exception) {
+                        result.error("POWER_ERROR", e.message, e.stackTraceToString())
+                    }
+                }
+                "getPower" -> {
+                    try {
+                        // Вызываем новую функцию
+                        val power = rfidHandler.getRfPower() 
+                        if (power != null) {
+                            result.success(power)
+                        } else {
+                            result.error("GET_POWER_FAILED", "Failed to retrieve RF power or device is not connected.", null)
+                        }
+                    } catch (e: Exception) {
+                        result.error("GET_POWER_ERROR", e.message, e.stackTraceToString())
+                    }
+                }
                 else -> {
                     result.notImplemented()
                 }

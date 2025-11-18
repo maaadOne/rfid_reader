@@ -119,6 +119,64 @@ class RfidSdkHandler(private val context: Context) {
     fun isConnected(): Boolean {
         return isConnectedFlag
     }
+
+    fun setRfPower(power: Int, saveConfig: Boolean = true): Boolean {
+        if (reader == null || !isConnected()) return false
+
+        val safePower = power.coerceIn(0, 33)
+
+        // 2. Установка Bit7 для управления сохранением:
+        val finalPowerValue: Int = if (saveConfig) {
+            safePower
+        } else {
+            // Пример: 26 (0001 1010) | 128 (1000 0000) = 154 (1001 1010)
+            safePower or 0x80
+        }
+
+        val result = reader?.SetRfPower(finalPowerValue.toByte()) ?: -1
+        
+        
+        Log.d("RFID", "SetRfPower(value=$finalPowerValue, actualPower=$safePower) result=$result")
+        
+        return result == 0
+    }
+
+    fun getRfPower(): Int? {
+        // 1. Проверяем подключение
+        if (reader == null || !isConnected()) {
+            Log.e("RFID", "Cannot get power: not connected.")
+            return null
+        }
+
+        // 2. Создаем массивы для получения данных. Нас интересует только Power (1 байт)
+        val versionArray = ByteArray(2)
+        val powerArray = ByteArray(1)
+        val bandArray = ByteArray(1)
+        val maxFreArray = ByteArray(1)
+        val minFreArray = ByteArray(1)
+
+        // 3. Вызываем функцию SDK
+        val result = reader?.GetReaderInformation(
+            versionArray, 
+            powerArray, 
+            bandArray, 
+            maxFreArray, 
+            minFreArray
+        ) ?: -1
+
+        // 4. Проверяем результат
+        if (result == 0) {
+            // Успех! Мощность хранится в первом элементе powerArray.
+            // Используем .toUByte().toInt() для преобразования положительного байта в корректный Int (0-33)
+            val currentPower = powerArray[0].toUByte().toInt()
+            Log.d("RFID", "Current RF Power received: $currentPower dBm")
+            return currentPower
+        } else {
+            Log.e("RFID", "GetUHFInformation failed with code: $result")
+            // Ошибка (например, 0xF9 Operation failed [cite: 307] или 0xFD Command length error [cite: 309])
+            return null 
+        }
+    }
     
     fun setTagListener(listener: (epc: String) -> Unit) {
         this.tagListener = listener
